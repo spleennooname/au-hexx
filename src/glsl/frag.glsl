@@ -138,7 +138,10 @@ Ray castRay(vec3 center, vec3 lookAt, vec3 up, vec2 uv, float fov, float aspect)
     fov *= PI / 100.;
     float tn = tan(fov / 2.);
 
-    ray.dir = normalize(dir + tn * right * uv.x + tn / aspect * up * uv.y);
+    // il FOV vale sul lato corto: l'altezza in landscape, la larghezza in portrait
+    vec2 extent = aspect > 1. ? vec2(aspect, 1.) : vec2(1., 1. / aspect);
+
+    ray.dir = normalize(dir + tn * (right * uv.x * extent.x + up * uv.y * extent.y));
 
     return ray;
 }
