@@ -23,7 +23,9 @@ varying vec2 vPrism;
 #define COLOR_BACKGROUND vec4(0.8627, 0.3804, 0.0588, 1.0)
 
 #define MIN_DIST 5.
-#define MAX_DIST 6.
+// no geometry past this ray length: the fractal fits a radius of ~15,
+// the camera sits ~11.2 from the origin
+#define FAR_EXIT 30.
 #define MAX_STEPS 32
 
 #define FOV 54.
@@ -118,7 +120,7 @@ vec4 selfReflect(vec3 ro, vec3 rd) {
     for (int i = 0; i < 16; i++) {
         p = ro + dist * rd;
         d = map(p);
-        if (abs(d) < 1e-1 && d > MAX_DIST) break;
+        if (dist > FAR_EXIT) break;
         dist += d;
         minDist = min(minDist, d);
     }
@@ -151,7 +153,7 @@ vec4 renderScene(vec3 ro, vec3 rd) {
         p = ro + t * rd;
         d = map(p);
         ac += exp(-d);
-        if (abs(d) < 1e-1 && d > MAX_DIST) break;
+        if (t > FAR_EXIT) break;
         t += d;
         minDist = min(minDist, d);
     }
