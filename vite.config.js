@@ -3,7 +3,7 @@
 import { defineConfig } from 'vite'
 import glsl from 'vite-plugin-glsl'
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(() => {
   return {
     plugins: [
       glsl()

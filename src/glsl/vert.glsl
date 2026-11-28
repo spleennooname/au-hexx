@@ -2,12 +2,6 @@ precision highp float;
 
 uniform float uTime;
 
-uniform float loudness;
-uniform float perceptualSharpness;
-uniform float perceptualSpread;
-uniform float spectralFlatness;
-uniform float spectralKurtosis;
-
 attribute vec3 position;
 
 varying vec3 vCameraPos;

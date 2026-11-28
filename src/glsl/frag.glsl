@@ -2,16 +2,9 @@ precision highp float;
 precision highp int;
 
 uniform sampler2D uPatternTexture;
-uniform sampler2D uTexture;
 
 uniform vec2 uResolution;
 uniform float uTime;
-
-uniform float loudness;
-uniform float perceptualSharpness;
-uniform float perceptualSpread;
-uniform float spectralFlatness;
-uniform float spectralKurtosis;
 
 varying vec3 vCameraPos;
 varying mat3 vRotation;
@@ -151,8 +144,6 @@ vec4 renderScene(vec3 ro, vec3 rd) {
     t = 0.0,
     d = 0.0,
     minDist = MIN_DIST;
-
-    vec3 lp = ro + vec3(0, 1, -.5);
 
     float ac = 0.;
 

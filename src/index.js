@@ -7,7 +7,6 @@ import blends from "./glsl/blend.glsl"
 import draws from "./glsl/draw.glsl"
 import { dpr } from "./utils"
 import { getGPUTier } from "detect-gpu"
-import { from } from "rxjs"
 import * as twgl from "twgl.js"
 
 // Costanti
@@ -35,7 +34,6 @@ class WebGLDemo {
     this.log = document.querySelector("#log")
     this.cover = document.querySelector(".cover")
     this.lastFrameTime = 0
-    this.frameCount = 0
     
     // Binding dei metodi
     this.render = this.render.bind(this)
@@ -113,7 +111,6 @@ class WebGLDemo {
       // Avanza di un intervallo alla volta, senza accumulare più di un frame di ritardo
       this.lastFrameTime = Math.max(this.lastFrameTime + FRAME_INTERVAL, timestamp - FRAME_INTERVAL)
       this.render(timestamp / 1000)
-      this.frameCount++
     }
   }
 
