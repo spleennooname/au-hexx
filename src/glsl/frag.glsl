@@ -30,6 +30,10 @@ varying vec2 vPrism;
 
 #define FOV 54.
 
+#define LIGHT_DIR normalize(vec3(-.7, .3, .65))
+#define SHADOW_TINT vec3(.22, .08, .16)
+#define COLOR_SPECULAR vec3(1., .72, .2)
+
 vec4 tunnel(sampler2D texture, vec2 R, float t) {
     vec2 p = -1.0 + 2.0 * (gl_FragCoord.xy / R.xy);
 
@@ -70,16 +74,47 @@ float map(vec3 p) {
 }
 
 // Tetrahedral normal, to save a couple of "glow" calls. Courtesy of IQ.
-vec3 calcNormal(in vec3 p) {
+vec3 calcGradient(in vec3 p) {
     // Note the slightly increased sampling distance, to alleviate
     // artifacts due to hit point inaccuracies.
     vec2 e = vec2(.0025, -.0025);
-    return normalize(
+    return (
         e.xyy * map(p + e.xyy) +
             e.yyx * map(p + e.yyx) +
             e.yxy * map(p + e.yxy) +
             e.xxx * map(p + e.xxx)
-    );
+    ) / (4. * e.x * e.x);
+}
+
+vec3 calcNormal(in vec3 p) {
+    return normalize(calcGradient(p));
+}
+
+// map() underestimates the distance from slanted faces, so an open surface
+// is expected to read h * slope (the gradient length) at h along the normal
+float calcOcclusion(vec3 p, vec3 n, float slope) {
+    float occlusion = 0., weight = 1.;
+    for (int i = 1; i <= 5; i++) {
+        float h = .14 * float(i);
+        occlusion += max(h * slope - map(p + n * h), 0.) * weight;
+        weight *= .7;
+    }
+    return clamp(1. - 1.4 * occlusion, 0., 1.);
+}
+
+// depth cues layered on the reflective shading: rgb only, because alpha
+// sets how much of the page background shows through
+vec3 addDepth(vec3 color, vec3 p, vec3 n, float slope, vec3 rd, float t) {
+    float ao = calcOcclusion(p, n, slope);
+    float diffuse = .5 + .5 * dot(n, LIGHT_DIR);
+    float shade = ao * mix(.45, 1.65, diffuse * diffuse);
+    float specular = pow(max(dot(n, normalize(LIGHT_DIR - rd)), 0.), 24.) * ao;
+
+    vec3 lit = color * mix(SHADOW_TINT, vec3(1.), shade)
+        + specular * COLOR_SPECULAR * (.08 + .5 * color);
+
+    // farther surfaces recede
+    return lit * (1. - .25 * smoothstep(9., 18., t));
 }
 
 struct Ray {
@@ -163,12 +198,18 @@ vec4 renderScene(vec3 ro, vec3 rd) {
 
     if (d < MIN_DIST) {
         vec3
-        n = calcNormal(p),
+        g = calcGradient(p),
+        n = normalize(g),
         r = reflect(rd, n);
 
         vec4 refl = selfReflect(p, r);
         float rf = 1.0 - abs(dot(rd, n));
         col = ac * refl * rf * rf;
+
+        // only where the ray converged on a surface: soft halos stay as they are
+        float surface = 1. - smoothstep(.02, .2, abs(d));
+        vec3 base = clamp(col.rgb, 0., 1.);
+        col.rgb = mix(base, addDepth(base, p, n, length(g), rd, t), surface);
     }
     else
     {
