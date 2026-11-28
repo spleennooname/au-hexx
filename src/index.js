@@ -16,6 +16,7 @@ const FRAME_INTERVAL = 1000 / FRAME_RATE
 const FRAME_TOLERANCE = 1
 const DEFAULT_PERSISTENCE = 0.7
 const WEAK_GPU_RENDER_SCALE = 0.75
+const FPS_SAMPLE_MS = 1000
 
 // Configurazione WebGL
 const webglConfig = {
@@ -35,7 +36,10 @@ class WebGLDemo {
     this.log = document.querySelector("#log")
     this.cover = document.querySelector(".cover")
     this.lastFrameTime = 0
-    
+    this.fps = null
+    this.fpsStart = null
+    this.fpsFrames = 0
+
     // Binding dei metodi
     this.render = this.render.bind(this)
     this.run = this.run.bind(this)
@@ -45,6 +49,9 @@ class WebGLDemo {
     try {
       this.initializeWebGL()
       this.animateCover()
+      this.updateDebugInfo()
+      // Il tempo passato in background non va contato negli fps
+      document.addEventListener("visibilitychange", () => { this.fpsStart = null })
       this.run()
       this.detectGPU()
     } catch (err) {
@@ -120,6 +127,25 @@ class WebGLDemo {
       // Avanza di un intervallo alla volta, senza accumulare più di un frame di ritardo
       this.lastFrameTime = Math.max(this.lastFrameTime + FRAME_INTERVAL, timestamp - FRAME_INTERVAL)
       this.render(timestamp / 1000)
+      this.measureFps(timestamp)
+    }
+  }
+
+  // Frame realmente disegnati, mediati su FPS_SAMPLE_MS
+  measureFps(timestamp) {
+    if (this.fpsStart === null) {
+      this.fpsStart = timestamp
+      this.fpsFrames = 0
+      return
+    }
+
+    this.fpsFrames++
+    const elapsed = timestamp - this.fpsStart
+    if (elapsed >= FPS_SAMPLE_MS) {
+      this.fps = Math.round(this.fpsFrames * 1000 / elapsed)
+      this.fpsStart = timestamp
+      this.fpsFrames = 0
+      this.updateDebugInfo()
     }
   }
 
@@ -199,7 +225,7 @@ class WebGLDemo {
   }
 
   resize() {
-    const canvasResized = twgl.resizeCanvasToDisplaySize(this.canvas, this.pixelRatio)
+    twgl.resizeCanvasToDisplaySize(this.canvas, this.pixelRatio)
     const { width, height } = this.canvas
 
     const renderWidth = Math.max(1, Math.floor(width * this.renderScale))
@@ -207,12 +233,8 @@ class WebGLDemo {
 
     // La scala può cambiare anche a canvas invariato, quando arriva il tier
     const { fb0 } = this.framebuffers
-    const framebuffersResized = fb0.width !== renderWidth || fb0.height !== renderHeight
-    if (framebuffersResized) {
+    if (fb0.width !== renderWidth || fb0.height !== renderHeight) {
       this.resizeFramebuffers(renderWidth, renderHeight)
-    }
-    if (canvasResized || framebuffersResized) {
-      this.updateDebugInfo()
     }
 
     return { canvasSize: [width, height], renderSize: [renderWidth, renderHeight] }
@@ -226,14 +248,9 @@ class WebGLDemo {
   }
 
   updateDebugInfo() {
-    const { width, height } = this.canvas
     this.log.innerHTML = `
       ${this.gpu?.gpu || "n/d"}<br/>
-      tier: ${this.gpu?.tier ?? "n/d"}<br/>
-      px.ratio: ${this.pixelRatio}<br/>
-      render scale: ${this.renderScale}<br/>
-      fps: ${this.gpu?.fps ?? "n/d"}<br/>
-      W x H: ${width} ${height}
+      fps: ${this.fps ?? "n/d"}
     `
   }
 }
