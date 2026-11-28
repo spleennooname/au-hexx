@@ -8,17 +8,19 @@ import draws from "./glsl/draw.glsl"
 import { dpr } from "./utils"
 import { getGPUTier } from "detect-gpu"
 import { from } from "rxjs"
-import { gsap } from "gsap"
 import * as twgl from "twgl.js"
 
 // Costanti
 const FRAME_RATE = 60
 const FRAME_INTERVAL = 1000 / FRAME_RATE
+// I timestamp di requestAnimationFrame oscillano attorno all'intervallo
+const FRAME_TOLERANCE = 1
 const DEFAULT_PERSISTENCE = 0.7
 
 // Configurazione WebGL
 const webglConfig = {
-  context: { depth: false, antialiasing: true },
+  // MSAA inutile: si disegna solo un triangolo a schermo intero
+  context: { depth: false, antialias: false },
   texture: {
     src: "/hex.jpg",
     level: false,
@@ -40,22 +42,34 @@ class WebGLDemo {
     this.run = this.run.bind(this)
   }
 
-  async initialize() {
+  initialize() {
     try {
-      this.gl = twgl.getContext(this.canvas, webglConfig.context)
-      const gpuTier = await getGPUTier()
-      
-      this.initializeWebGL(gpuTier)
+      this.initializeWebGL()
       this.animateCover()
       this.run()
+      this.detectGPU()
     } catch (err) {
       console.error("Initialization failed:", err)
       throw err
     }
   }
 
-  initializeWebGL(gpuTier) {
-    this.gpu = gpuTier
+  // I benchmark arrivano dalla rete: il render parte subito, il tier si applica quando c'è
+  async detectGPU() {
+    try {
+      this.gpu = await getGPUTier()
+      this.updateDebugInfo()
+    } catch (err) {
+      console.warn("GPU detection failed:", err)
+    }
+  }
+
+  // 1 finché il tier non è noto
+  get pixelRatio() {
+    return this.gpu?.tier > 1 ? dpr : 1
+  }
+
+  initializeWebGL() {
     this.gl = twgl.getContext(this.canvas, webglConfig.context)
 
     // Configurazione texture
@@ -63,11 +77,12 @@ class WebGLDemo {
     webglConfig.texture.wrap = this.gl.REPEAT
     this.texture = twgl.createTexture(this.gl, webglConfig.texture)
 
-    // Creazione framebuffers
+    // Creazione framebuffers: solo colore, il default di twgl aggiunge un depth-stencil
+    this.attachments = [{ minMag: this.gl.LINEAR }]
     this.framebuffers = {
-      fb0: twgl.createFramebufferInfo(this.gl, null),
-      fb1: twgl.createFramebufferInfo(this.gl, null),
-      fb2: twgl.createFramebufferInfo(this.gl, null)
+      fb0: twgl.createFramebufferInfo(this.gl, this.attachments),
+      fb1: twgl.createFramebufferInfo(this.gl, this.attachments),
+      fb2: twgl.createFramebufferInfo(this.gl, this.attachments)
     }
 
     // Creazione programmi shader
@@ -87,19 +102,16 @@ class WebGLDemo {
   }
 
   animateCover() {
-    gsap.to(this.cover, {
-      duration: 5,
-      delay: 1,
-      autoAlpha: 0
-    })
+    this.cover.classList.add("is-fading")
   }
 
   run(timestamp = 0) {
     requestAnimationFrame(this.run)
     
     const elapsed = timestamp - this.lastFrameTime
-    if (elapsed >= FRAME_INTERVAL) {
-      this.lastFrameTime = timestamp - (elapsed % FRAME_INTERVAL)
+    if (elapsed >= FRAME_INTERVAL - FRAME_TOLERANCE) {
+      // Avanza di un intervallo alla volta, senza accumulare più di un frame di ritardo
+      this.lastFrameTime = Math.max(this.lastFrameTime + FRAME_INTERVAL, timestamp - FRAME_INTERVAL)
       this.render(timestamp / 1000)
       this.frameCount++
     }
@@ -181,7 +193,7 @@ class WebGLDemo {
   }
 
   resizeCanvas() {
-    const pxr = this.gpu.tier <= 1 ? 1 : dpr
+    const pxr = this.pixelRatio
     const { clientHeight, clientWidth } = this.canvas
     
     const width = Math.floor(clientWidth * pxr)
@@ -190,34 +202,38 @@ class WebGLDemo {
     const needsResize = twgl.resizeCanvasToDisplaySize(this.canvas, pxr)
     if (needsResize) {
       this.resizeFramebuffers(width, height)
-      this.updateDebugInfo(width, height, pxr)
+      this.updateDebugInfo()
     }
     
     return [width, height]
   }
 
   resizeFramebuffers(width, height) {
-    const { gl, framebuffers } = this
+    const { gl, framebuffers, attachments } = this
     Object.values(framebuffers).forEach(fb => {
-      twgl.resizeFramebufferInfo(gl, fb, null, width, height)
+      twgl.resizeFramebufferInfo(gl, fb, attachments, width, height)
     })
   }
 
-  updateDebugInfo(width, height, pxr) {
+  updateDebugInfo() {
+    const { width, height } = this.canvas
     this.log.innerHTML = `
-      ${this.gpu.gpu || "n/d"}<br/>
-      tier: ${this.gpu.tier}<br/>
-      px.ratio: ${pxr}<br/>
-      fps: ${this.gpu.fps}<br/>
+      ${this.gpu?.gpu || "n/d"}<br/>
+      tier: ${this.gpu?.tier ?? "n/d"}<br/>
+      px.ratio: ${this.pixelRatio}<br/>
+      fps: ${this.gpu?.fps ?? "n/d"}<br/>
       W x H: ${width} ${height}
     `
   }
 }
 
 // Inizializzazione
-if (import.meta.env.MODE === "development") {
-  import("https://greggman.github.io/webgl-lint/webgl-lint.js")
-}
-
 const demo = new WebGLDemo()
-demo.initialize()
+
+if (import.meta.env.MODE === "development") {
+  // webgl-lint va caricato prima di creare il contesto
+  import("https://greggman.github.io/webgl-lint/webgl-lint.js")
+    .finally(() => demo.initialize())
+} else {
+  demo.initialize()
+}

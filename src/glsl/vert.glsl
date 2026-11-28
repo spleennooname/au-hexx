@@ -12,6 +12,8 @@ attribute vec3 position;
 
 varying vec3 vCameraPos;
 varying mat3 vRotation;
+varying vec3 vOffset;
+varying vec2 vPrism;
 
 #define time uTime
 #define PI 3.1415
@@ -46,6 +48,20 @@ void main() {
             -10.,
             -5.,
             cos(time)
+        );
+
+    // fold offset and prism size used by map(), constant over the whole frame
+    float mt = time * 1e-3;
+
+    vOffset = vec3(
+            sin(mt * .95) + .5,
+            cos(mt * .95) + .25,
+            sin(mt * .95) + .25
+        );
+
+    vPrism = vec2(
+            0.5 + 0.5 * cos(mt),
+            0.5 + 0.5 * sin(mt)
         );
 
     gl_Position = vec4(position, 1.0);

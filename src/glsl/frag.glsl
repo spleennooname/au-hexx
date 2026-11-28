@@ -15,6 +15,8 @@ uniform float spectralKurtosis;
 
 varying vec3 vCameraPos;
 varying mat3 vRotation;
+varying vec3 vOffset;
+varying vec2 vPrism;
 
 #define R uResolution
 #define time uTime
@@ -60,30 +62,16 @@ float sdHexPrism(vec3 p, vec2 h) {
 }
 
 float map(vec3 p) {
-    float t = time * 1e-3;
-
-    vec3 rt = vec3(
-            sin(t * .95) + .5,
-            cos(t * .95) + .25,
-            sin(t * .95) + .25
-        );
-
     p = abs(p * vRotation + vec3(0.0, 0., -1.5));
-    p -= rt;
+    p -= vOffset;
 
     p = abs(p * vRotation + vec3(0.0, 0., -3.5));
-    p -= rt;
+    p -= vOffset;
 
     p = abs(p * vRotation + vec3(0.0, 0., -0.5));
-    p -= rt;
+    p -= vOffset;
 
-    return sdHexPrism(
-        p,
-        vec2(
-            0.5 + 0.5 * cos(t),
-            0.5 + 0.5 * sin(t)
-        )
-    );
+    return sdHexPrism(p, vPrism);
 }
 
 // Tetrahedral normal, to save a couple of "glow" calls. Courtesy of IQ.

@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "detect-gpu": "^5.0.54",
-    "gsap": "^3.11.4",
     "rxjs": "^7.8.0",
     "stats.js": "^0.17.0",
     "twgl.js": "^5.5.4"
