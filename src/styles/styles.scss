@@ -80,6 +80,44 @@ body>div:not(.demo) {
   right: 0;
 }
 
+// credito in basso a sinistra: github, linkedin, mail
+#by {
+  position: fixed;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  white-space: nowrap;
+  color: white;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+#by a {
+  color: white;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: opacity 0.35s ease-out;
+}
+
+#by a:hover {
+  opacity: 0.5;
+}
+
+// il padding allarga l'area di tocco senza spostare la riga
+#by a.icon {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 6px 3px;
+  margin: -6px 0;
+}
+
+#by a.icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
 .v {
   font-size: 13px;
   position: relative;
