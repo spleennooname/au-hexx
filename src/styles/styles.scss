@@ -118,6 +118,17 @@ body>div:not(.demo) {
   fill: currentColor;
 }
 
+// schermi stretti: la riga non ci sta, l'id di build va sotto e il titolo sale
+@media (max-width: 560px) {
+  #build {
+    display: block;
+  }
+
+  .title {
+    bottom: calc(4vh + 30px);
+  }
+}
+
 .v {
   font-size: 13px;
   position: relative;
