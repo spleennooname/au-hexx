@@ -29,13 +29,15 @@ varying vec2 vPrism;
 #define MAX_STEPS 32
 
 #define FOV 54.
+// rapporto larghezza/altezza del quadro in portrait: gli schermi più stretti ne tagliano i lati
+#define PORTRAIT_ASPECT .75
 
 #define LIGHT_DIR normalize(vec3(-.7, .3, .65))
 #define SHADOW_TINT vec3(.22, .08, .16)
 #define COLOR_SPECULAR vec3(1., .72, .2)
 
-vec4 tunnel(sampler2D texture, vec2 R, float t) {
-    vec2 p = -1.0 + 2.0 * (gl_FragCoord.xy / R.xy);
+vec4 tunnel(sampler2D texture, vec2 uv, float t) {
+    vec2 p = -1.0 + 2.0 * uv;
 
     t *= 0.2;
 
@@ -222,11 +224,16 @@ vec4 renderScene(vec3 ro, vec3 rd) {
 }
 
 void main() {
-    vec2 uv = gl_FragCoord.xy / R.xy;
+    // come fitView di aberrationz: in portrait un quadro di rapporto PORTRAIT_ASPECT
+    // copre lo schermo in altezza e i lati escono (crop in uv).
+    // In landscape e negli schermi più larghi del quadro non si taglia nulla
+    float aspect = R.x / R.y;
+    float frameAspect = max(aspect, PORTRAIT_ASPECT);
+    vec2 uv = .5 + (gl_FragCoord.xy / R.xy - .5) * vec2(aspect / frameAspect, 1.);
 
-    Ray ray = castRay(vCameraPos, LOOK_AT, UP, uv, FOV, R.x / R.y);
+    Ray ray = castRay(vCameraPos, LOOK_AT, UP, uv, FOV, frameAspect);
 
-    vec4 ct = tunnel(uPatternTexture, R, time);
+    vec4 ct = tunnel(uPatternTexture, uv, time);
 
     vec4 cr = renderScene(ray.org, ray.dir);
 
