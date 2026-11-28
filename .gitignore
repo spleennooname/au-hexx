@@ -11,3 +11,6 @@ yarn-error.log
 *.njsproj
 *.sln
 msc
+
+CLAUDE.md
+.tokensave/
